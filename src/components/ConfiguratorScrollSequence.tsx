@@ -1,0 +1,325 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
+import { PHONE_QUERY } from "@/lib/device";
+
+/**
+ * Scroll-driven G-Wagon reveal, baked from the real 3D scene (see /dev-record +
+ * tools/build-configurator-frames.mjs) into a WebP image sequence drawn on a 2D canvas.
+ *
+ *  - Zero WebGL / Three.js until the user clicks "Enter Configurator".
+ *  - Frames load only when the section approaches the viewport, coarse-to-fine
+ *    (every 16th frame first, then 8th, 4th…), so scrubbing works almost immediately.
+ *  - Playback is eased toward the scroll target every animation frame and
+ *    neighbouring frames are cross-blended, so motion stays fluid at 60 fps
+ *    instead of stepping like a slideshow.
+ *  - The last frame is rendered from the exact camera pose the live configurator
+ *    starts at, so the hand-off to real 3D is seamless.
+ */
+
+const CarConfigurator = dynamic(() => import("@/components/CarConfigurator"), { ssr: false });
+
+type Variant = { dir: string; count: number; w: number; h: number };
+const VARIANTS = {
+    d1920: { dir: "/configurator-seq/d1920", count: 150, w: 1920, h: 1080 },
+    d1280: { dir: "/configurator-seq/d1280", count: 150, w: 1280, h: 720 },
+    m720: { dir: "/configurator-seq/m720", count: 120, w: 720, h: 1280 },
+} satisfies Record<string, Variant>;
+
+const BG = "#e6e6ea";
+const frameUrl = (v: Variant, i: number) => `${v.dir}/${String(i).padStart(3, "0")}.webp`;
+
+function pickVariant(): { variant: Variant; phone: boolean } {
+    const phone = window.matchMedia(PHONE_QUERY).matches;
+    const portrait = window.innerHeight / window.innerWidth > 1.15;
+    if (phone || portrait) return { variant: VARIANTS.m720, phone };
+    const px = window.innerWidth * Math.min(window.devicePixelRatio || 1, 2);
+    return { variant: px > 1500 ? VARIANTS.d1920 : VARIANTS.d1280, phone: false };
+}
+
+/** Load order: 0, last, then progressively finer strides so any scroll position has a nearby frame. */
+function loadOrder(count: number) {
+    const order: number[] = [0, count - 1];
+    const seen = new Set(order);
+    for (let stride = 16; stride >= 1; stride /= 2) {
+        for (let i = 0; i < count; i += stride) {
+            if (!seen.has(i)) { seen.add(i); order.push(i); }
+        }
+    }
+    return order;
+}
+
+export default function ConfiguratorScrollSequence() {
+    const trackRef = useRef<HTMLDivElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+    const framesRef = useRef<(HTMLImageElement | null)[]>([]);
+    const variantRef = useRef<Variant | null>(null);
+    const targetRef = useRef(0);
+    const currentRef = useRef(0);
+    const drawnRef = useRef(-1);
+    const [phone, setPhone] = useState(false);
+    const [atEnd, setAtEnd] = useState(false);
+    const [firstFrame, setFirstFrame] = useState(false);
+    const [mode, setMode] = useState<"idle" | "loading" | "live">("idle");
+
+    /* ── Draw a (fractional) frame index with neighbour blending, object-fit: cover ── */
+    const draw = useCallback((pos: number) => {
+        const canvas = canvasRef.current;
+        const v = variantRef.current;
+        if (!canvas || !v) return;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        const frames = framesRef.current;
+
+        const nearestLoaded = (i: number) => {
+            if (frames[i]) return i;
+            for (let d = 1; d < v.count; d++) {
+                if (frames[i - d]) return i - d;
+                if (frames[i + d]) return i + d;
+            }
+            return -1;
+        };
+
+        const base = Math.floor(pos);
+        const frac = pos - base;
+        const a = nearestLoaded(Math.min(base, v.count - 1));
+        if (a < 0) return;
+        const bIdx = Math.min(base + 1, v.count - 1);
+        const b = frames[bIdx] && bIdx !== a ? bIdx : -1;
+
+        const cw = canvas.width;
+        const ch = canvas.height;
+        const scale = Math.max(cw / v.w, ch / v.h);
+        const dw = v.w * scale;
+        const dh = v.h * scale;
+        const dx = (cw - dw) / 2;
+        const dy = (ch - dh) / 2;
+
+        ctx.globalAlpha = 1;
+        ctx.drawImage(frames[a]!, dx, dy, dw, dh);
+        if (b >= 0 && frac > 0.02 && a === base) {
+            ctx.globalAlpha = frac;
+            ctx.drawImage(frames[b]!, dx, dy, dw, dh);
+            ctx.globalAlpha = 1;
+        }
+    }, []);
+
+    /* ── Size canvas to its box (capped DPR keeps fill-rate cheap) ── */
+    const resize = useCallback(() => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.round(rect.width * dpr);
+        const h = Math.round(rect.height * dpr);
+        if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            if (ctx) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; }
+            drawnRef.current = -1;
+        }
+    }, []);
+
+    /* ── Pick variant, lazy-load frames when the section approaches ── */
+    useEffect(() => {
+        const track = trackRef.current;
+        if (!track) return;
+        const { variant, phone: isPhone } = pickVariant();
+        variantRef.current = variant;
+        framesRef.current = new Array(variant.count).fill(null);
+        setPhone(isPhone);
+
+        let cancelled = false;
+        const startLoading = () => {
+            const order = loadOrder(variant.count);
+            let cursor = 0;
+            const PARALLEL = 6;
+            const next = () => {
+                if (cancelled || cursor >= order.length) return;
+                const i = order[cursor++];
+                const img = new Image();
+                img.decoding = "async";
+                img.src = frameUrl(variant, i);
+                img.decode()
+                    .then(() => {
+                        if (cancelled) return;
+                        framesRef.current[i] = img;
+                        drawnRef.current = -1; // allow redraw with better frame
+                        if (i === 0) setFirstFrame(true);
+                    })
+                    .catch(() => { /* skip missing frame */ })
+                    .finally(next);
+            };
+            for (let k = 0; k < PARALLEL; k++) next();
+        };
+
+        const io = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    io.disconnect();
+                    startLoading();
+                }
+            },
+            { rootMargin: "120% 0px" }
+        );
+        io.observe(track);
+        return () => { cancelled = true; io.disconnect(); };
+    }, []);
+
+    /* ── Scroll → target progress; rAF eases current toward it (≈ GSAP scrub: 1) ── */
+    useEffect(() => {
+        const track = trackRef.current;
+        if (!track) return;
+        let raf = 0;
+        let running = false;
+        let lastEnd = false;
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        const measure = () => {
+            const rect = track.getBoundingClientRect();
+            const total = rect.height - window.innerHeight;
+            const p = total > 0 ? Math.min(1, Math.max(0, -rect.top / total)) : 0;
+            targetRef.current = p;
+            const end = p > 0.95;
+            if (end !== lastEnd) { lastEnd = end; setAtEnd(end); }
+            return rect.bottom > 0 && rect.top < window.innerHeight;
+        };
+
+        const tick = () => {
+            const v = variantRef.current;
+            const target = targetRef.current;
+            const cur = currentRef.current;
+            const next = reduced ? target : cur + (target - cur) * 0.14;
+            currentRef.current = Math.abs(target - next) < 0.0004 ? target : next;
+            if (v) {
+                const pos = currentRef.current * (v.count - 1);
+                const key = Math.round(pos * 50); // redraw only when the blended image changes
+                if (key !== drawnRef.current) {
+                    drawnRef.current = key;
+                    draw(pos);
+                }
+            }
+            if (currentRef.current !== target || drawnRef.current === -1) {
+                raf = requestAnimationFrame(tick);
+            } else {
+                running = false;
+            }
+        };
+
+        const kick = () => {
+            const visible = measure();
+            if (visible && !running) {
+                running = true;
+                raf = requestAnimationFrame(tick);
+            }
+        };
+
+        const onResize = () => { resize(); kick(); };
+        resize();
+        kick();
+        window.addEventListener("scroll", kick, { passive: true });
+        window.addEventListener("resize", onResize);
+        // Re-kick periodically while frames stream in so better frames replace placeholders.
+        const loadKick = window.setInterval(() => { if (drawnRef.current === -1) kick(); }, 120);
+        return () => {
+            cancelAnimationFrame(raf);
+            window.removeEventListener("scroll", kick);
+            window.removeEventListener("resize", onResize);
+            window.clearInterval(loadKick);
+        };
+    }, [draw, resize]);
+
+    /* ── Live 3D: mounted only after an explicit click ── */
+    const enter = useCallback(() => {
+        if (mode !== "idle") return;
+        setMode("loading");
+    }, [mode]);
+
+    const exit = useCallback(() => {
+        setMode("idle");
+        document.body.style.overflow = "";
+    }, []);
+
+    useEffect(() => {
+        if (mode !== "loading") return;
+        // Hold the page still while the 3D boots behind the final frame.
+        document.body.style.overflow = "hidden";
+        window.dispatchEvent(new CustomEvent("configurator-active", { detail: { active: true } }));
+    }, [mode]);
+
+    return (
+        <section id="configurator" className="cfg-seq" aria-label="Interactive 3D configurator">
+            <div ref={trackRef} className="cfg-seq-track">
+                <div className="cfg-seq-stage">
+                    <canvas
+                        ref={canvasRef}
+                        className={`cfg-seq-canvas${firstFrame ? " is-ready" : ""}`}
+                        style={{ background: BG }}
+                        role="img"
+                        aria-label="Mercedes-AMG G 63 on DRAXLER forged wheels, camera sweeping from above to a front three-quarter view"
+                    />
+
+                    <div className="car-config-title">
+                        <span className="car-config-label">Interactive Experience</span>
+                    </div>
+
+                    <AnimatePresence>
+                        {atEnd && mode === "idle" && (
+                            <motion.div
+                                className="cfg-seq-actions"
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: 6 }}
+                                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                            >
+                                {phone ? (
+                                    <>
+                                        <Link href="/catalog" className="car-config-action-btn">Browse Wheels</Link>
+                                        <a
+                                            href="https://wa.me/77027543948?text=Hi%20DRAXLER%2C%20I%27d%20like%20a%203D%20render%20of%20wheels%20on%20my%20car"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="cfg-seq-sublink"
+                                        >
+                                            Request a 3D render of your car
+                                        </a>
+                                    </>
+                                ) : (
+                                    <button type="button" className="car-config-action-btn" onClick={enter}>
+                                        Enter Configurator
+                                    </button>
+                                )}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                </div>
+            </div>
+
+            {mode !== "idle" && (
+                <div className={`cfg-live-layer${mode === "live" ? " is-live" : ""}`}>
+                    <CarConfigurator startActive onReady={() => setMode("live")} onExit={exit} />
+                </div>
+            )}
+
+            <AnimatePresence>
+                {mode === "loading" && (
+                    <motion.div
+                        className="cfg-live-loading"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.3 }}
+                    >
+                        <span className="cfg-live-spinner" aria-hidden />
+                        <span className="cfg-live-loading-text">Preparing 3D configurator</span>
+                        <button type="button" className="cfg-live-cancel" onClick={exit}>Cancel</button>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </section>
+    );
+}

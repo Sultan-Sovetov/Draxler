@@ -1164,6 +1164,18 @@ function ScrollCamera({
     const { camera } = useThree();
     const lastT = useRef(-1);
 
+    // Aim the camera once on mount so an instance that starts active (no scroll phase)
+    // opens on exactly the same framing as the last baked scroll frame.
+    useEffect(() => {
+        const t = scrollProgress.current;
+        camera.position.set(
+            THREE.MathUtils.lerp(CAM_START[0], CAM_END[0], t),
+            THREE.MathUtils.lerp(CAM_START[1], CAM_END[1], t),
+            THREE.MathUtils.lerp(CAM_START[2], CAM_END[2], t)
+        );
+        camera.lookAt(LOOK_AT);
+    }, [camera, scrollProgress]);
+
     useFrame(() => {
         if (isActive) return; // OrbitControls take over
 
@@ -1273,6 +1285,7 @@ function CarModel({
                     mesh.material = clonedMaterials;
                     clonedMaterials.forEach((material) => {
                         if (canPaintMaterial(material)) {
+                            material.userData.__drxPaint = true;
                             paintableMaterials.current.push(material);
                         }
                     });
@@ -1280,6 +1293,7 @@ function CarModel({
                     const clonedMaterial = mesh.material.clone();
                     mesh.material = clonedMaterial;
                     if (canPaintMaterial(clonedMaterial)) {
+                        clonedMaterial.userData.__drxPaint = true;
                         paintableMaterials.current.push(clonedMaterial);
                     }
                 }
@@ -1835,6 +1849,15 @@ function CarModel({
     }, [modelScene]);
 
     useEffect(() => {
+        // Re-collect from the scene actually rendered: in StrictMode dev the memo runs twice and
+        // the ref can end up pointing at the discarded clone's materials.
+        const painted = new Set<THREE.Material>();
+        modelScene.traverse((child) => {
+            const mat = (child as THREE.Mesh).material;
+            if (!mat) return;
+            (Array.isArray(mat) ? mat : [mat]).forEach((m) => { if (m.userData?.__drxPaint) painted.add(m); });
+        });
+        paintableMaterials.current = [...painted];
         paintableMaterials.current.forEach((material) => {
             if ("color" in material && (material as THREE.MeshStandardMaterial).color?.isColor) {
                 (material as THREE.MeshStandardMaterial).color.set(carColor);
@@ -2038,6 +2061,15 @@ type CarConfiguratorProps = {
     backgroundColor?: string;
     /** Vehicle projects can tune exposure without affecting the main configurator. */
     toneMappingExposure?: number;
+    /** Mounted after the user clicked "Enter": no scroll pin, camera starts at the end pose, controls on. */
+    startActive?: boolean;
+    /** Called when the user exits an instance that was mounted with `startActive`. */
+    onExit?: () => void;
+    /** Called once the first frame with the car model has rendered. */
+    onReady?: () => void;
+    /** Dev-only: renders a bare canvas and exposes window.__drxRecord for frame capture. */
+    recordMode?: boolean;
+    recordFov?: number;
 };
 
 export default function CarConfigurator({
@@ -2045,14 +2077,19 @@ export default function CarConfigurator({
     whiteBackground = false,
     backgroundColor,
     toneMappingExposure = 1.1,
+    startActive = false,
+    onExit,
+    onReady,
+    recordMode = false,
+    recordFov,
 }: CarConfiguratorProps) {
     const configuratorRef = useRef<HTMLElement>(null);
     const enterScrollTweenRef = useRef<gsap.core.Tween | null>(null);
-    const scrollProgress = useRef(0);
+    const scrollProgress = useRef(startActive ? 1 : 0);
     const isSmallScreen = typeof window !== "undefined" && window.matchMedia("(max-width: 900px)").matches;
     const prefersReducedMotion = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const shouldLightenUi = isSmallScreen || prefersReducedMotion;
-    const [isActive, setIsActive] = useState(false);
+    const [isActive, setIsActive] = useState(startActive);
     const [isPreparing, setIsPreparing] = useState(false);
     const [showButton, setShowButton] = useState(false);
     const [, startTransition] = useTransition();
@@ -2097,7 +2134,7 @@ export default function CarConfigurator({
     /* ── GSAP: pin section + drive scrollProgress ── */
     useEffect(() => {
         const section = configuratorRef.current;
-        if (!section) return;
+        if (!section || startActive || recordMode) return;
 
         const isMobile = window.matchMedia("(max-width: 900px)").matches;
         const prefersReducedMotionLocal = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2132,7 +2169,7 @@ export default function CarConfigurator({
         }
 
         return () => ctx.revert();
-    }, [isActive]);
+    }, [isActive, startActive, recordMode]);
 
     const handleEnter = useCallback(() => {
         if (isActive || isPreparing) return;
@@ -2171,10 +2208,14 @@ export default function CarConfigurator({
         enterScrollTweenRef.current?.kill();
         enterScrollTweenRef.current = null;
         document.body.style.overflow = "";
-        setIsActive(false);
-        setIsPreparing(false);
         setShowFinalize(false);
-    }, []);
+        setIsPreparing(false);
+        if (startActive && onExit) {
+            onExit();
+            return;
+        }
+        setIsActive(false);
+    }, [onExit, startActive]);
 
     const handleSaveScreenshot = useCallback(async () => {
         try {
@@ -2231,6 +2272,7 @@ export default function CarConfigurator({
 
     /* ── Scroll lock when configurator is active ── */
     useEffect(() => {
+        if (recordMode) return;
         if (isActive) {
             document.body.style.overflow = "hidden";
             window.dispatchEvent(new CustomEvent("configurator-active", { detail: { active: true } }));
@@ -2242,7 +2284,7 @@ export default function CarConfigurator({
             document.body.style.overflow = "";
             window.dispatchEvent(new CustomEvent("configurator-active", { detail: { active: false } }));
         };
-    }, [isActive]);
+    }, [isActive, recordMode]);
 
     useEffect(() => {
         return () => {
@@ -2302,8 +2344,8 @@ export default function CarConfigurator({
     return (
         <section
             ref={configuratorRef}
-            className={`car-configurator-section${whiteBackground ? " car-configurator-section--white" : ""}`}
-            id="configurator"
+            className={`car-configurator-section${whiteBackground ? " car-configurator-section--white" : ""}${startActive ? " car-configurator-section--live" : ""}`}
+            id={recordMode ? undefined : "configurator"}
         >
             {showDevUi && (
                 <LevaPanel
@@ -2316,15 +2358,15 @@ export default function CarConfigurator({
 
             {/* 3D Canvas */}
             <Canvas
-                dpr={[1, 2]}
+                dpr={recordMode ? 1 : [1, 2]}
                 shadows
                 camera={{
-                    fov: 45,
+                    fov: recordFov ?? 45,
                     near: 0.1,
                     far: 200,
-                    position: CAM_START,
+                    position: startActive ? CAM_END : CAM_START,
                 }}
-                gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure }}
+                gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure, preserveDrawingBuffer: recordMode }}
                 style={{ width: "100%", height: "100%" }}
             >
                 {/* Background + Fog */}
@@ -2373,6 +2415,9 @@ export default function CarConfigurator({
                     />
                 )}
 
+                {recordMode && <RecordBridge scrollProgress={scrollProgress} />}
+                {onReady && <ReadySignal onReady={onReady} />}
+
                 {/* Screenshot capture handler */}
                 <ScreenshotCapture
                     shouldCapture={shouldCaptureScreenshot}
@@ -2394,6 +2439,7 @@ export default function CarConfigurator({
                 </Suspense>
             </Canvas>
 
+            {!recordMode && (<>
             {/* UI Overlay */}
             <div className="car-config-overlay">
                 <div className={`car-config-title ${isActive ? "car-config-title--hidden" : ""}`}>
@@ -2568,6 +2614,47 @@ export default function CarConfigurator({
                     </motion.div>
                 )}
             </AnimatePresence>
+            </>)}
         </section>
     );
+}
+
+/** Fires `onReady` after the car (inside Suspense) has produced a couple of frames. */
+function ReadySignal({ onReady }: { onReady: () => void }) {
+    const { scene } = useThree();
+    const frames = useRef(0);
+    const done = useRef(false);
+    useFrame(() => {
+        if (done.current) return;
+        // Wait until something beyond lights/floor is in the scene (the car group), then a few frames.
+        let meshCount = 0;
+        scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshCount++; });
+        if (meshCount < 20) return;
+        frames.current += 1;
+        if (frames.current > 6) {
+            done.current = true;
+            onReady();
+        }
+    });
+    return null;
+}
+
+/** Dev-only frame-capture bridge used by /dev-record to bake the scroll animation into images. */
+function RecordBridge({ scrollProgress }: { scrollProgress: React.MutableRefObject<number> }) {
+    const { gl, scene } = useThree();
+    const advance = useThree((st) => st.advance);
+    useEffect(() => {
+        const w = window as unknown as Record<string, unknown>;
+        w.__drxRecord = {
+            meshes: () => { let n = 0; scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) n++; }); return n; },
+            // Synchronous: renders via advance() so it works even when the tab is in the background.
+            capture: (t: number, type = "image/png", quality = 0.92) => {
+                scrollProgress.current = t;
+                for (let i = 0; i < 3; i++) advance(performance.now() + i * 16);
+                return gl.domElement.toDataURL(type, quality);
+            },
+        };
+        return () => { delete w.__drxRecord; };
+    }, [gl, scene, scrollProgress]);
+    return null;
 }

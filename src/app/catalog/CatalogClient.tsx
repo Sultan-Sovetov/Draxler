@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
-import Image from "next/image";
-import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { catalogCategories, CatalogProduct } from "@/lib/catalog-data";
 import { supabase } from "@/lib/supabase";
 import Footer from "@/components/Footer";
+import WheelCard from "@/components/catalog/WheelCard";
+import WheelFilters, { EMPTY_FILTERS, applyWheelFilters, isFiltering, type WheelFilterState } from "@/components/catalog/WheelFilters";
 
 export interface DBProduct {
   id: number;
@@ -52,6 +52,18 @@ export default function CatalogPage() {
     }));
   }, [dbProducts]);
 
+  const [filters, setFilters] = useState<WheelFilterState>(EMPTY_FILTERS);
+  const filtering = isFiltering(filters);
+  const allItems = useMemo(
+    () => mergedCategories.flatMap((cat) => cat.products.map((product) => ({ product, series: cat.slug }))),
+    [mergedCategories]
+  );
+  const filtered = useMemo(() => applyWheelFilters(allItems, filters), [allItems, filters]);
+  const seriesOptions = useMemo(
+    () => catalogCategories.map((c) => ({ slug: c.slug, label: c.name.replace(/ series/i, "") })),
+    []
+  );
+
   const [visibleCounts, setVisibleCounts] = useState<Record<string, number>>(
     () => Object.fromEntries(catalogCategories.map((cat) => [cat.slug, ITEMS_PER_PAGE]))
   );
@@ -92,6 +104,7 @@ export default function CatalogPage() {
             hoverImage: imageUrls.length > 1 ? imageUrls[1] : (imageUrls[0] || "/placeholder.png"),
             description: p.description,
             sizes: Array.isArray(p.sizes) ? p.sizes : tags,
+            tags,
           };
 
           if (p.type === "luxury" || p.type === "vip") newDbProducts.vip.push(product);
@@ -118,7 +131,7 @@ export default function CatalogPage() {
       requestAnimationFrame(() => {
         const section = pageRef.current?.querySelector(`#${slug}`);
         if (!section) return;
-        const cards = section.querySelectorAll(".cat-product-card");
+        const cards = section.querySelectorAll(".wcard");
         const newCards = Array.from(cards).slice(oldCount);
         if (newCards.length > 0) {
           gsap.fromTo(
@@ -162,8 +175,8 @@ export default function CatalogPage() {
       });
 
       /* Stagger product cards per section */
-      pageRef.current!.querySelectorAll(".cat-product-grid").forEach((grid) => {
-        const cards = grid.querySelectorAll(".cat-product-card");
+      pageRef.current!.querySelectorAll(".cat-section .wgrid").forEach((grid) => {
+        const cards = grid.querySelectorAll(".wcard");
         gsap.fromTo(
           cards,
           { opacity: 0, y: 40 },
@@ -180,11 +193,42 @@ export default function CatalogPage() {
     }, pageRef);
 
     return () => ctx.revert();
-  }, [mergedCategories]);
+  }, [mergedCategories, filtering]);
 
   return (
     <div ref={pageRef} className="catalog-page">
-      {mergedCategories.map((cat) => {
+      <div className="cat-toolbar">
+        <div className="cat-toolbar-inner">
+          <div className="cat-toolbar-head">
+            <span className="cat-toolbar-eyebrow">Forged to order · {allItems.length} designs</span>
+            <p className="cat-toolbar-title">Wheel Catalog</p>
+          </div>
+          <WheelFilters
+            value={filters}
+            onChange={setFilters}
+            items={allItems}
+            resultCount={filtered.length}
+            seriesOptions={seriesOptions}
+          />
+        </div>
+      </div>
+
+      {filtering ? (
+        <section className="cat-results" aria-label="Filtered wheels">
+          {filtered.length > 0 ? (
+            <div className="wgrid">
+              {filtered.map(({ product, series }) => (
+                <WheelCard key={`${series}-${product.slug}`} product={product} href={`/catalog/${series}/${product.slug}`} />
+              ))}
+            </div>
+          ) : (
+            <div className="cat-results-empty">
+              <p>No designs match these filters.</p>
+              <button type="button" className="wf-clear" onClick={() => setFilters(EMPTY_FILTERS)}>Clear all filters</button>
+            </div>
+          )}
+        </section>
+      ) : mergedCategories.map((cat) => {
         const bgImage = categoryBackgroundBySlug[cat.slug] ?? "/catalog/luxury.jpg";
 
         return (
@@ -207,39 +251,9 @@ export default function CatalogPage() {
             </div>
 
             {/* Product grid */}
-            <div className="cat-product-grid cat-product-grid--floating">
+            <div className="wgrid cat-product-grid--floating">
               {cat.products.slice(0, visibleCounts[cat.slug] ?? ITEMS_PER_PAGE).map((product) => (
-                <Link
-                  key={product.slug}
-                  href={`/catalog/${cat.slug}/${product.slug}`}
-                  className="cat-product-card"
-                >
-                  <div className="cat-product-image-wrap">
-                    <Image
-                      src={product.image}
-                      alt={product.name}
-                      width={1200}
-                      height={1200}
-                      sizes="(max-width: 960px) 100vw, (max-width: 1400px) 50vw, 25vw"
-                      className="cat-product-img-default"
-                      draggable={false}
-                    />
-                    {product.image !== product.hoverImage && (
-                        <Image
-                        src={product.hoverImage}
-                        alt={`${product.name} angle view`}
-                        width={1200}
-                        height={1200}
-                        sizes="(max-width: 960px) 100vw, (max-width: 1400px) 50vw, 25vw"
-                        className="cat-product-img-hover"
-                        draggable={false}
-                        />
-                    )}
-                  </div>
-                  <div className="cat-product-info">
-                    <span className="cat-product-name">{product.name}</span>
-                  </div>
-                </Link>
+                <WheelCard key={product.slug} product={product} href={`/catalog/${cat.slug}/${product.slug}`} />
               ))}
             </div>
 

@@ -1,3 +1,5 @@
+import { DB_WHEEL_META_CODES } from "@/data/db-wheel-meta";
+
 export interface CatalogProduct {
   slug: string;
   name: string;
@@ -5,7 +7,108 @@ export interface CatalogProduct {
   hoverImage: string;
   description: string;
   sizes: string[];
+  /** Vehicle / keyword tags from the admin console, used by catalog search. */
+  tags?: string[];
 }
+
+/* ───────────── Catalog-wide commercial facts ───────────── */
+
+/** Every design is forged to order in any diameter from 16" to 26". */
+export const WHEEL_SIZES = ['16"', '17"', '18"', '19"', '20"', '21"', '22"', '23"', '24"', '25"', '26"'];
+export const WHEEL_SIZE_RANGE = `${WHEEL_SIZES[0]}–${WHEEL_SIZES[WHEEL_SIZES.length - 1]}`;
+/** Indicative starting price per wheel (USD). */
+export const PRICE_FROM_USD = 500;
+export const formatPriceFrom = () => `$${PRICE_FROM_USD.toLocaleString("en-US")}`;
+
+export const WHEEL_TYPES = ["Monoblock", "2-Piece", "3-Piece", "Beadlock"] as const;
+export type WheelType = (typeof WHEEL_TYPES)[number];
+
+export const WHEEL_STYLES = ["Multi-Spoke", "Split-Spoke", "Mesh", "Five & Six Spoke", "Aero Disc", "Window"] as const;
+export type WheelStyle = (typeof WHEEL_STYLES)[number];
+
+export const WHEEL_COLORS = [
+  { id: "black", label: "Black", swatch: "#141414" },
+  { id: "silver", label: "Silver", swatch: "#c9ced3" },
+  { id: "gunmetal", label: "Gunmetal", swatch: "#5a5f66" },
+  { id: "bronze", label: "Bronze", swatch: "#8a6a45" },
+  { id: "gold", label: "Gold", swatch: "#c7a457" },
+  { id: "white", label: "White", swatch: "#f7f7f5" },
+  { id: "two-tone", label: "Two-Tone", swatch: "linear-gradient(135deg,#141414 0 50%,#d4d8dc 50% 100%)" },
+] as const;
+export type WheelColor = (typeof WHEEL_COLORS)[number]["id"];
+
+export interface WheelMeta {
+  type: WheelType;
+  style: WheelStyle | null;
+  /** Finish shown in the product photography. */
+  color: WheelColor | null;
+  isNew?: boolean;
+}
+
+const M = (type: WheelType, style: WheelStyle, color: WheelColor, isNew?: boolean): WheelMeta => ({ type, style, color, isNew });
+
+const WHEEL_META: Record<string, WheelMeta> = {
+  "drx-101": M("Monoblock", "Mesh", "silver"),
+  "drx-102": M("Monoblock", "Multi-Spoke", "black"),
+  "drx-103": M("Monoblock", "Mesh", "silver"),
+  "drx-104": M("Monoblock", "Aero Disc", "black"),
+  "drx-105": M("Monoblock", "Multi-Spoke", "gunmetal"),
+  "drx-106": M("2-Piece", "Aero Disc", "silver"),
+  "drx-107": M("Monoblock", "Split-Spoke", "gunmetal"),
+  "drx-109": M("Monoblock", "Mesh", "silver"),
+  "drx-110": M("Monoblock", "Aero Disc", "silver"),
+  "drx-111": M("Monoblock", "Aero Disc", "black"),
+  "drx-112": M("2-Piece", "Five & Six Spoke", "silver"),
+  "drx-113": M("Monoblock", "Multi-Spoke", "silver"),
+  "drx-114": M("2-Piece", "Aero Disc", "silver"),
+  "drx-115": M("Monoblock", "Aero Disc", "two-tone", true),
+  "drx-116": M("3-Piece", "Multi-Spoke", "two-tone", true),
+  "drx-301": M("Monoblock", "Five & Six Spoke", "black"),
+  "drx-302": M("Monoblock", "Mesh", "black"),
+  "drx-303": M("Monoblock", "Window", "black"),
+  "drx-304": M("Monoblock", "Five & Six Spoke", "black"),
+  "drx-305": M("Monoblock", "Mesh", "gunmetal"),
+  "drx-306": M("Beadlock", "Split-Spoke", "black"),
+  "drx-307": M("Beadlock", "Window", "bronze", true),
+  "drx-309": M("Beadlock", "Split-Spoke", "black"),
+  "drx-310": M("Monoblock", "Multi-Spoke", "silver"),
+  "drx-311": M("2-Piece", "Multi-Spoke", "silver"),
+  "drx-312": M("Monoblock", "Split-Spoke", "black"),
+  "drx-313": M("Monoblock", "Five & Six Spoke", "black"),
+  "drx-314": M("Monoblock", "Window", "gunmetal"),
+  "drx-201": M("Monoblock", "Split-Spoke", "silver"),
+  "drx-202": M("Monoblock", "Multi-Spoke", "silver"),
+  "drx-203": M("Monoblock", "Split-Spoke", "black"),
+  "drx-204": M("Monoblock", "Multi-Spoke", "silver"),
+  "drx-205": M("Monoblock", "Split-Spoke", "black"),
+  "drx-207": M("Monoblock", "Mesh", "two-tone"),
+  "drx-208": M("Monoblock", "Five & Six Spoke", "bronze"),
+  "drx-209": M("Monoblock", "Split-Spoke", "black"),
+  "drx-210": M("Monoblock", "Five & Six Spoke", "gunmetal"),
+  "drx-211": M("Monoblock", "Multi-Spoke", "black"),
+  "drx-212": M("Monoblock", "Split-Spoke", "gunmetal", true),
+  "drx-213": M("2-Piece", "Multi-Spoke", "silver", true),
+};
+
+const COLOR_CODES: Record<string, WheelColor> = { b: "black", s: "silver", g: "gunmetal", z: "bronze", o: "gold", w: "white", t: "two-tone" };
+const STYLE_CODES: Record<string, WheelStyle> = { M: "Multi-Spoke", P: "Split-Spoke", H: "Mesh", F: "Five & Six Spoke", A: "Aero Disc", W: "Window" };
+const TYPE_CODES: Record<string, WheelType> = { "1": "Monoblock", "2": "2-Piece", "3": "3-Piece", B: "Beadlock" };
+
+/** Metadata for filters and cards. Admin (Supabase) products use their `-<id>` slug suffix. */
+export function getWheelMeta(slug: string): WheelMeta {
+  const local = WHEEL_META[slug];
+  if (local) return local;
+  const id = Number(/-(\d+)$/.exec(slug)?.[1]);
+  const code = Number.isFinite(id) ? DB_WHEEL_META_CODES[id] : undefined;
+  if (!code) return { type: "Monoblock", style: null, color: null };
+  return {
+    color: COLOR_CODES[code[0]] ?? null,
+    style: STYLE_CODES[code[1]] ?? null,
+    type: TYPE_CODES[code[2] ?? "1"] ?? "Monoblock",
+  };
+}
+
+export const wheelTypeLabel = (type: WheelType) => (type === "Beadlock" ? "Forged Beadlock" : `Forged ${type}`);
 
 export interface CatalogCategory {
   slug: string;

@@ -56,3 +56,6 @@ SEO.txt
 
 # backup assets
 backup/
+
+# raw configurator frame captures (dev-record)
+.frames-raw/

@@ -19,12 +19,17 @@ type LeadPayload = {
     finish?: string;
     finishHex?: string;
     size?: string;
+    width?: string;
+    construction?: string;
+    quantity?: number;
+    estimate?: string;
   };
   customer?: {
     name?: string;
     email?: string;
     phone?: string;
     message?: string;
+    contactMethod?: string;
   };
   /** Honeypot: real visitors never fill this field. */
   company?: string;
@@ -86,6 +91,7 @@ export async function POST(request: Request) {
     line("Name", name),
     line("Email", email),
     line("Phone", phone),
+    line("Preferred contact", clean(payload.customer?.contactMethod, 40)),
     line("Message", message),
     "",
     "<b>— Configuration —</b>",
@@ -93,6 +99,10 @@ export async function POST(request: Request) {
     line("Series", clean(payload.wheel?.category)),
     line("Finish", [finish, finishHex && `(${finishHex})`].filter(Boolean).join(" ")),
     line("Size", clean(payload.wheel?.size)),
+    line("Width", clean(payload.wheel?.width)),
+    line("Construction", clean(payload.wheel?.construction)),
+    line("Quantity", typeof payload.wheel?.quantity === "number" ? String(Math.max(1, Math.min(99, Math.round(payload.wheel.quantity)))) : ""),
+    line("Estimate", clean(payload.wheel?.estimate, 60)),
     line("Vehicle", clean(payload.selectedCarModel)),
     line("Page", clean(payload.pageUrl, 300)),
     "",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Search, X } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
@@ -9,6 +10,7 @@ import { BLOG_CATEGORIES, BLOG_POSTS, BlogCategory, BlogPost, formatPostDate } f
 import styles from "./blog.module.css";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+const MARQUES = ["Mercedes-Benz", "Rolls-Royce", "Bentley", "Porsche", "Ferrari", "Lamborghini", "BMW", "Ford"];
 
 function PostMeta({ post }: { post: BlogPost }) {
     return (
@@ -51,14 +53,41 @@ function PostCard({ post, index }: { post: BlogPost; index: number }) {
 
 export default function BlogPage() {
     const [category, setCategory] = useState<"all" | BlogCategory>("all");
+    const [query, setQuery] = useState("");
+    const [topics, setTopics] = useState<string[]>([]);
+    const [sort, setSort] = useState<"new" | "old" | "quick">("new");
 
-    const [featured, ...rest] = BLOG_POSTS;
-    const showFeatured = category === "all";
+    // Marque chips: brand tags present on at least one post (other tags stay searchable).
+    const allTopics = useMemo(() => {
+        const present = new Set(BLOG_POSTS.flatMap((post) => post.tags));
+        return MARQUES.filter((m) => present.has(m));
+    }, []);
+
+    const refining = Boolean(query.trim() || topics.length || sort !== "new");
+    const [featured] = BLOG_POSTS;
+    const showFeatured = category === "all" && !refining;
 
     const visible = useMemo(() => {
-        if (category === "all") return rest;
-        return BLOG_POSTS.filter((post) => post.category === category);
-    }, [category, rest]);
+        const q = query.trim().toLowerCase();
+        const minutes = (post: BlogPost) => parseInt(post.readTime, 10) || 0;
+        const list = BLOG_POSTS.filter((post) => {
+            if (showFeatured && post.slug === featured.slug) return false;
+            if (category !== "all" && post.category !== category) return false;
+            if (topics.length && !topics.some((t) => post.tags.includes(t))) return false;
+            if (q) {
+                const hay = `${post.title} ${post.excerpt} ${post.category} ${post.tags.join(" ")}`.toLowerCase();
+                if (!q.split(/\s+/).every((word) => hay.includes(word))) return false;
+            }
+            return true;
+        });
+        list.sort((a, b) =>
+            sort === "old" ? a.date.localeCompare(b.date) : sort === "quick" ? minutes(a) - minutes(b) : b.date.localeCompare(a.date)
+        );
+        return list;
+    }, [category, query, topics, sort, showFeatured, featured.slug]);
+
+    const toggleTopic = (tag: string) => setTopics((list) => (list.includes(tag) ? list.filter((t) => t !== tag) : [...list, tag]));
+    const resetAll = () => { setCategory("all"); setQuery(""); setTopics([]); setSort("new"); };
 
     return (
         <main className={styles.page}>
@@ -94,6 +123,57 @@ export default function BlogPage() {
                 ))}
             </motion.nav>
 
+            <motion.div
+                className={styles.refine}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.7, ease: EASE, delay: 0.45 }}
+            >
+                <div className={styles.refineRow}>
+                    <label className={styles.search}>
+                        <Search size={15} aria-hidden />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder="Search stories, marques, models"
+                            aria-label="Search articles"
+                        />
+                        {query && (
+                            <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={14} /></button>
+                        )}
+                    </label>
+                    <label className={styles.sort}>
+                        <span>Sort</span>
+                        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort articles">
+                            <option value="new">Newest first</option>
+                            <option value="old">Oldest first</option>
+                            <option value="quick">Quickest read</option>
+                        </select>
+                    </label>
+                </div>
+                <div className={styles.topics} role="group" aria-label="Filter by marque">
+                    <span className={styles.topicsLabel}>Marque</span>
+                    {allTopics.map((tag) => (
+                        <button
+                            key={tag}
+                            type="button"
+                            className={topics.includes(tag) ? styles.topicActive : undefined}
+                            aria-pressed={topics.includes(tag)}
+                            onClick={() => toggleTopic(tag)}
+                        >
+                            {tag}
+                        </button>
+                    ))}
+                </div>
+                {(refining || category !== "all") && (
+                    <div className={styles.refineStatus}>
+                        <span>{visible.length} {visible.length === 1 ? "story" : "stories"}</span>
+                        <button type="button" onClick={resetAll}>Clear filters</button>
+                    </div>
+                )}
+            </motion.div>
+
             <AnimatePresence initial={false}>
                 {showFeatured && (
                     <motion.section
@@ -120,6 +200,12 @@ export default function BlogPage() {
                     </motion.section>
                 )}
             </AnimatePresence>
+
+            {visible.length === 0 && (
+                <p className={styles.empty}>
+                    No stories match these filters. <button type="button" onClick={resetAll}>Clear filters</button>
+                </p>
+            )}
 
             <section className={styles.grid} aria-label="Articles">
                 <AnimatePresence mode="popLayout">

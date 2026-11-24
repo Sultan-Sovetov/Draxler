@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
+import WheelCard from "@/components/catalog/WheelCard";
+import WheelFilters, { EMPTY_FILTERS, applyWheelFilters, type WheelFilterState } from "@/components/catalog/WheelFilters";
 import gsap from "gsap";
 import { getCategoryBySlug, CatalogProduct } from "@/lib/catalog-data";
 import { supabase } from "@/lib/supabase";
@@ -47,6 +48,7 @@ export default function CatalogCategoryPage() {
                         hoverImage: (imageUrls && imageUrls.length > 1) ? imageUrls[1] : (imageUrls[0] || "/placeholder.png"),
                         description: p.description,
                         sizes: tags,
+                        tags,
                     };
                 });
                 setDbProducts(fetched);
@@ -58,6 +60,10 @@ export default function CatalogCategoryPage() {
     const displayProducts = useMemo(() => {
         return [...(category?.products || []), ...dbProducts];
     }, [category, dbProducts]);
+
+    const [filters, setFilters] = useState<WheelFilterState>(EMPTY_FILTERS);
+    const items = useMemo(() => displayProducts.map((product) => ({ product, series: categorySlug })), [displayProducts, categorySlug]);
+    const filtered = useMemo(() => applyWheelFilters(items, filters), [items, filters]);
 
     useEffect(() => {
         if (!gridRef.current || !headerRef.current) return;
@@ -73,7 +79,7 @@ export default function CatalogCategoryPage() {
             });
 
             // Staggered card animation
-            const cards = gridRef.current!.querySelectorAll(".catalog-card");
+            const cards = gridRef.current!.querySelectorAll(".wcard");
             gsap.fromTo(
                 cards,
                 { opacity: 0, y: 60 },
@@ -90,6 +96,7 @@ export default function CatalogCategoryPage() {
 
         return () => ctx.revert();
     }, [categorySlug, displayProducts]);
+    // (filter changes re-render cards without re-running the entrance animation)
 
     if (!category) {
         return (
@@ -119,41 +126,23 @@ export default function CatalogCategoryPage() {
                 </p>
             </div>
 
-            <div ref={gridRef} className="catalog-grid">
-                {displayProducts.map((product) => (
-                    <Link
-                        key={product.slug}
-                        href={`/catalog/${categorySlug}/${product.slug}`}
-                        className="catalog-card"
-                    >
-                        <div className="catalog-card-image-wrap">
-                            <Image
-                                src={product.image}
-                                alt={product.name}
-                                width={1200}
-                                height={1200}
-                                sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                                className="catalog-img-default"
-                                draggable={false}
-                            />
-                            {product.image !== product.hoverImage && (
-                                <Image
-                                    src={product.hoverImage}
-                                    alt={product.name}
-                                    width={1200}
-                                    height={1200}
-                                    sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-                                    className="catalog-img-hover"
-                                    draggable={false}
-                                />
-                            )}
-                        </div>
-                        <div className="catalog-card-meta">
-                            <div className="catalog-card-name">{product.name}</div>
-                        </div>
-                    </Link>
+            <div className="cat-toolbar cat-toolbar--inline">
+                <div className="cat-toolbar-inner">
+                    <WheelFilters value={filters} onChange={setFilters} items={items} resultCount={filtered.length} />
+                </div>
+            </div>
+
+            <div ref={gridRef} className="wgrid wgrid--category">
+                {filtered.map(({ product }) => (
+                    <WheelCard key={product.slug} product={product} href={`/catalog/${categorySlug}/${product.slug}`} />
                 ))}
             </div>
+            {filtered.length === 0 && (
+                <div className="cat-results-empty">
+                    <p>No designs match these filters.</p>
+                    <button type="button" className="wf-clear" onClick={() => setFilters(EMPTY_FILTERS)}>Clear all filters</button>
+                </div>
+            )}
         </>
     );
 }

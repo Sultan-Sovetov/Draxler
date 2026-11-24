@@ -1,4 +1,4 @@
-export type BlogCategory = "DRAXLER Projects" | "New Cars" | "Wheel Tech";
+export type BlogCategory = "DRAXLER Projects" | "New Cars" | "Trends" | "Wheel Tech";
 
 export type BlogBlock =
     | { type: "p"; text: string }
@@ -22,9 +22,98 @@ export interface BlogPost {
     body: BlogBlock[];
 }
 
-export const BLOG_CATEGORIES: BlogCategory[] = ["DRAXLER Projects", "New Cars", "Wheel Tech"];
+export const BLOG_CATEGORIES: BlogCategory[] = ["DRAXLER Projects", "New Cars", "Trends", "Wheel Tech"];
 
 export const BLOG_POSTS: BlogPost[] = [
+    {
+        slug: "bentley-continental-gt-speed-hybrid",
+        title: "Bentley Continental GT Speed: The Grand Tourer Goes Hybrid",
+        excerpt: "The fourth-generation GT Speed swaps the W12 for a plug-in hybrid V8 with 782 PS — and becomes the most powerful Continental ever built.",
+        category: "New Cars",
+        tags: ["Bentley", "Grand Tourer", "Hybrid"],
+        date: "2026-11-20",
+        author: "DRAXLER Editorial",
+        readTime: "5 min read",
+        cover: "/catalog/bentley1.jpg",
+        coverPosition: "center 60%",
+        body: [
+            { type: "p", text: "For two decades the Continental GT was defined by its W12. The fourth-generation GT Speed retires it — and, against every expectation, gets faster, more efficient and noticeably more agile in the process." },
+            { type: "h", text: "Ultra Performance Hybrid" },
+            { type: "p", text: "Bentley pairs a 4.0-litre twin-turbo V8 with an electric motor integrated into the eight-speed dual-clutch gearbox. Together they deliver 782 PS and 1,000 Nm, while a 25.9 kWh battery allows around 80 km of silent, electric-only driving on the WLTP cycle." },
+            { type: "specs", title: "Continental GT Speed — key figures", rows: [["Powertrain", "4.0 V8 twin-turbo + e-motor"], ["System output", "782 PS"], ["System torque", "1,000 Nm"], ["0–100 km/h", "3.2 s"], ["Top speed", "335 km/h"], ["Electric range", "≈ 80 km (WLTP)"]] },
+            { type: "h", text: "Why the chassis matters more than the engine" },
+            { type: "p", text: "The headline number hides the real story: active all-wheel steering, an electronic limited-slip differential and twin-valve dampers turn a 2.4-tonne coupé into something that rotates willingly into corners. The car now feels shorter than it is." },
+            { type: "h", text: "The wheel brief" },
+            { type: "p", text: "The battery pack adds mass over the rear axle, which makes unsprung weight even more important. Forged 22-inch wheels with a lightweight, open spoke design keep the ride supple and give the larger brake package room to breathe — a configuration any DRAXLER design can be engineered to for the Continental platform." },
+            { type: "list", items: ["Bolt pattern 5×112, hub-centric fitment", "Staggered setups recommended for the rear-biased torque split", "Satin finishes suit the new, cleaner body surfacing"] },
+        ],
+    },
+    {
+        slug: "forged-wheel-trends-2027",
+        title: "Forged Wheel Trends for 2027: Aero Discs, Mesh and Warm Metals",
+        excerpt: "From closed aero faces on electric flagships to the return of classic mesh and satin bronze — the design directions our clients are asking for right now.",
+        category: "Trends",
+        tags: ["Design", "Forged", "Finishes"],
+        date: "2026-11-12",
+        author: "DRAXLER Studio",
+        readTime: "6 min read",
+        cover: "/catalog/sport.jpg",
+        body: [
+            { type: "p", text: "Every year our order book tells a clear story before the motor shows do. Looking at the configurations requested across 2026, four directions stand out — and each one is driven by changes in the cars themselves." },
+            { type: "h", text: "1. Aero discs go luxury" },
+            { type: "p", text: "Electric flagships made closed-face wheels a range-extending necessity. Now the look has crossed over to V8 and V12 saloons as a pure design statement. The modern version is not a flat cover: it is a sculpted, forged face with machined windows that still feed air to the brakes. DRX-104, DRX-110 and DRX-115 are our most-requested interpretations." },
+            { type: "h", text: "2. The mesh revival" },
+            { type: "p", text: "Cross-spoke mesh designs — once the signature of 1980s motorsport — are back, but finer and deeper. Forging lets us cut thinner spokes without losing stiffness, so a 23-inch mesh wheel no longer has to look heavy. Expect them on everything from the G-Class to the Cullinan." },
+            { type: "h", text: "3. Warm metals replace gloss black" },
+            { type: "p", text: "Gloss black dominated for a decade. In its place, clients are choosing satin bronze, champagne and brushed gold — finishes that read as premium against the deep blues, greens and greys now fashionable in factory paint." },
+            { type: "specs", title: "Most requested finishes — 2026 orders", rows: [["Satin bronze", "Off-road and sport builds"], ["Brushed / polished silver", "Luxury saloons and SUVs"], ["Two-tone machined", "Executive SUVs"], ["Gloss black", "Still strong, but declining"]] },
+            { type: "h", text: "4. Bigger, but smarter" },
+            { type: "p", text: "Diameters keep growing — 23 and 24 inches are now routine on large SUVs — but clients increasingly ask about weight before size. A forged 23-inch monoblock can weigh less than the factory 22-inch cast wheel it replaces, which is exactly the kind of upgrade you feel on the first drive." },
+            { type: "quote", text: "The best trend is a wheel that still looks right in ten years. We design for that first.", cite: "DRAXLER design team" },
+        ],
+    },
+    {
+        slug: "rolls-royce-cullinan-series-ii",
+        title: "Rolls-Royce Cullinan Series II: The Largest Wheels Yet",
+        excerpt: "Rolls-Royce’s SUV gains a new face, an illuminated grille and — for the first time — 23-inch wheels. Here is what changes and why it matters for fitment.",
+        category: "New Cars",
+        tags: ["Rolls-Royce", "SUV", "V12"],
+        date: "2026-11-03",
+        author: "DRAXLER Editorial",
+        readTime: "4 min read",
+        cover: "/hero/hero4.jpg",
+        coverPosition: "center 70%",
+        body: [
+            { type: "p", text: "The Cullinan created the ultra-luxury SUV segment. Series II keeps its proportions and its 6.75-litre V12, but sharpens the design and makes the car feel more contemporary — inside and out." },
+            { type: "h", text: "What is new" },
+            { type: "list", items: ["Redesigned front with new daytime running lights and an illuminated Pantheon grille", "A glass-covered fascia running the full width of the dashboard", "New 23-inch wheel designs — the largest ever offered on Cullinan", "Black Badge version with more power and a darker, more assertive specification"] },
+            { type: "specs", title: "Cullinan Series II — key figures", rows: [["Engine", "6.75 V12 twin-turbo"], ["Output", "571 PS (Black Badge: 600 PS)"], ["Torque", "850 Nm (Black Badge: 900 Nm)"], ["Drive", "All-wheel drive, all-wheel steering"], ["Wheels", "Up to 23-inch from the factory"]] },
+            { type: "h", text: "Fitment notes" },
+            { type: "p", text: "With 23-inch wheels now factory-approved, a 23 or 24-inch forged set on the Cullinan is a natural step rather than a stretch. The car rides on air suspension and is heavy, so load rating is the first thing we check: every DRAXLER set for the Cullinan is engineered with a generous margin above the axle load." },
+            { type: "p", text: "Design-wise, Series II rewards restraint. Polished multi-spoke and aero-disc faces — like DRX-101, DRX-110 and DRX-114 — echo Rolls-Royce’s own vocabulary while adding the depth that only a forged, deep-concave wheel can provide." },
+        ],
+    },
+    {
+        slug: "off-road-luxury-boom",
+        title: "The Off-Road Luxury Boom: Beadlocks, 37s and Forged 17s",
+        excerpt: "High-performance pickups and luxury 4×4s are being built for the desert, not just the boulevard. Why smaller forged wheels are the upgrade of the moment.",
+        category: "Trends",
+        tags: ["Off-Road", "Ford", "Beadlock"],
+        date: "2026-10-24",
+        author: "DRAXLER Engineering",
+        readTime: "5 min read",
+        cover: "/catalog/offroad ford.jpg",
+        body: [
+            { type: "p", text: "A few years ago the typical upgrade for a pickup or luxury SUV was a bigger wheel and a lower profile tyre. Today, the most interesting builds go the other way: smaller forged wheels, taller tyres and genuine off-road capability." },
+            { type: "h", text: "Why 17 and 18 inches are back" },
+            { type: "p", text: "A 37-inch all-terrain tyre on a 17-inch wheel has far more sidewall than the same tyre on a 20. That sidewall is what lets you air down for sand and rock, absorbs impacts that would otherwise dent a rim, and smooths out corrugated tracks at speed." },
+            { type: "h", text: "Real beadlocks versus the look" },
+            { type: "p", text: "A true beadlock clamps the tyre bead between the wheel and an outer ring, so the tyre cannot unseat at very low pressures. A simulated beadlock gives the same visual ring without the clamping hardware — ideal for road-registered vehicles in markets where true beadlocks are not road-legal." },
+            { type: "specs", title: "Typical off-road luxury fitment", rows: [["Wheel", "17×8.5J – 18×9J forged"], ["Tyre", "35–37 in all-terrain"], ["Offset", "ET0 to ET+25, vehicle dependent"], ["Load rating", "≥ 1,250 kg per wheel for full-size pickups"], ["Finish", "Satin bronze, matte black, ceramic coat"]] },
+            { type: "h", text: "Forged makes the difference off-road" },
+            { type: "p", text: "Cast wheels can crack on a sharp rock strike; forged aluminium tends to bend instead, which often means you can still drive home. Combined with lower weight — important when tyres alone can exceed 35 kg each — forging is the most robust foundation for a serious build. Explore DRX-301, DRX-306 and the new DRX-307 in our Off-Road series." },
+        ],
+    },
     {
         slug: "inside-the-draxler-g-wagon-study",
         title: "Inside the DRAXLER G‑Wagon Study",
