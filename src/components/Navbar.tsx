@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import AnnouncementBar from "@/components/AnnouncementBar";
 
 type NavItem = {
     label: string;
@@ -22,6 +23,7 @@ const NAV_ITEMS: NavItem[] = [
             { label: "Sport", target: "sport" },
         ],
     },
+    { label: "Showroom", target: "showroom", href: "/showroom" },
     { label: "Our Projects", target: "projects", href: "/projects" },
     { label: "Configurator", target: "configurator" },
     { label: "Blog", target: "blog", href: "/blog" },
@@ -242,6 +244,7 @@ export default function Navbar() {
             ref={navRef}
             className={`navbar ${(scrolled || !isHome) ? "navbar--glass" : ""} ${(hidden || forceHidden) ? "navbar--hidden" : ""}`}
         >
+            <AnnouncementBar />
             <div className="navbar-inner">
                 <Link
                     href="/"

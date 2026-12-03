@@ -25,3 +25,14 @@ export function useIsPhone(): boolean | null {
     }, []);
     return phone;
 }
+
+/**
+ * Desktop/iPad Safari (WebKit without Chromium). Safari repaints `background-attachment: fixed`
+ * on every scroll frame, fights JS smooth-scroll on trackpads and evicts large decoded images —
+ * so a few effects are switched to cheaper equivalents there.
+ */
+export function isSafari() {
+    if (typeof navigator === "undefined") return false;
+    const ua = navigator.userAgent;
+    return /safari/i.test(ua) && !/chrome|chromium|crios|fxios|edg|opr|android/i.test(ua);
+}

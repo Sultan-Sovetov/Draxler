@@ -4,10 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { PHONE_QUERY } from "@/lib/device";
+import { PHONE_QUERY, isSafari } from "@/lib/device";
 
 /**
- * Scroll-driven G-Wagon reveal, baked from the real 3D scene (see /dev-record +
+ * Scroll-driven BMW M5 (Nardo Grey) reveal, baked from the real 3D scene (see /dev-record +
  * tools/build-configurator-frames.mjs) into a WebP image sequence drawn on a 2D canvas.
  *
  *  - Zero WebGL / Three.js until the user clicks "Enter Configurator".
@@ -30,15 +30,23 @@ const VARIANTS = {
 } satisfies Record<string, Variant>;
 
 const BG = "#e6e6ea";
+/** The homepage study: BMW M5 (G90) in Nardo Grey. Frames are baked from the same model + paint. */
+export const HOME_CAR_PATH = "/car-models/bmw/bmw_m5_2024.glb";
+export const NARDO_GREY = "#7c7f82";
 const frameUrl = (v: Variant, i: number) => `${v.dir}/${String(i).padStart(3, "0")}.webp`;
 
 function pickVariant(): { variant: Variant; phone: boolean } {
     const phone = window.matchMedia(PHONE_QUERY).matches;
     const portrait = window.innerHeight / window.innerWidth > 1.15;
     if (phone || portrait) return { variant: VARIANTS.m720, phone };
+    // Safari keeps every decoded frame in memory and evicts under pressure (then re-decodes
+    // synchronously while scrubbing). 1280 frames are ~2.3× less memory and look the same.
+    if (isSafari()) return { variant: VARIANTS.d1280, phone: false };
     const px = window.innerWidth * Math.min(window.devicePixelRatio || 1, 2);
     return { variant: px > 1500 ? VARIANTS.d1920 : VARIANTS.d1280, phone: false };
 }
+
+type Frame = HTMLImageElement | ImageBitmap;
 
 /** Load order: 0, last, then progressively finer strides so any scroll position has a nearby frame. */
 function loadOrder(count: number) {
@@ -55,7 +63,9 @@ function loadOrder(count: number) {
 export default function ConfiguratorScrollSequence() {
     const trackRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
-    const framesRef = useRef<(HTMLImageElement | null)[]>([]);
+    const framesRef = useRef<(Frame | null)[]>([]);
+    /** Safari: load every 2nd frame (cross-blending hides the gap) to halve decoded memory. */
+    const strideRef = useRef(1);
     const variantRef = useRef<Variant | null>(null);
     const targetRef = useRef(0);
     const currentRef = useRef(0);
@@ -70,7 +80,7 @@ export default function ConfiguratorScrollSequence() {
         const canvas = canvasRef.current;
         const v = variantRef.current;
         if (!canvas || !v) return;
-        const ctx = canvas.getContext("2d");
+        const ctx = canvas.getContext("2d", { alpha: false });
         if (!ctx) return;
         const frames = framesRef.current;
 
@@ -84,11 +94,19 @@ export default function ConfiguratorScrollSequence() {
         };
 
         const base = Math.floor(pos);
-        const frac = pos - base;
-        const a = nearestLoaded(Math.min(base, v.count - 1));
+        // Prefer the loaded frame at or just before `pos`, so blending always moves forward.
+        let a = -1;
+        for (let k = Math.min(base, v.count - 1); k >= Math.max(0, base - strideRef.current + 1); k--) {
+            if (frames[k]) { a = k; break; }
+        }
+        if (a < 0) a = nearestLoaded(Math.min(base, v.count - 1));
         if (a < 0) return;
-        const bIdx = Math.min(base + 1, v.count - 1);
-        const b = frames[bIdx] && bIdx !== a ? bIdx : -1;
+        // Next loaded frame after `a` (1 ahead normally, 2 ahead with Safari's stride).
+        let bIdx = -1;
+        for (let k = base + 1; k <= Math.min(base + strideRef.current, v.count - 1); k++) {
+            if (frames[k]) { bIdx = k; break; }
+        }
+        const b = bIdx > a ? bIdx : -1;
 
         const cw = canvas.width;
         const ch = canvas.height;
@@ -100,8 +118,9 @@ export default function ConfiguratorScrollSequence() {
 
         ctx.globalAlpha = 1;
         ctx.drawImage(frames[a]!, dx, dy, dw, dh);
-        if (b >= 0 && frac > 0.02 && a === base) {
-            ctx.globalAlpha = frac;
+        const blend = b >= 0 ? (pos - a) / (b - a) : 0;
+        if (b >= 0 && blend > 0.02 && a <= base) {
+            ctx.globalAlpha = Math.min(1, blend);
             ctx.drawImage(frames[b]!, dx, dy, dw, dh);
             ctx.globalAlpha = 1;
         }
@@ -111,15 +130,20 @@ export default function ConfiguratorScrollSequence() {
     const resize = useCallback(() => {
         const canvas = canvasRef.current;
         if (!canvas) return;
-        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
         const rect = canvas.getBoundingClientRect();
+        // Never allocate more canvas pixels than the source frames have (cover-fit):
+        // on a Retina Mac this was a 3360×1890 canvas filled from 1920px frames every rAF.
+        const v = variantRef.current;
+        const coverScale = v ? Math.max(rect.width / v.w, rect.height / v.h) : 1;
+        const maxDpr = v ? 1 / Math.max(coverScale, 1e-3) : 1.75;
+        const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 1.75, maxDpr));
         const w = Math.round(rect.width * dpr);
         const h = Math.round(rect.height * dpr);
         if (canvas.width !== w || canvas.height !== h) {
             canvas.width = w;
             canvas.height = h;
-            const ctx = canvas.getContext("2d");
-            if (ctx) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; }
+            const ctx = canvas.getContext("2d", { alpha: false });
+            if (ctx) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = isSafari() ? "low" : "high"; }
             drawnRef.current = -1;
         }
     }, []);
@@ -134,8 +158,11 @@ export default function ConfiguratorScrollSequence() {
         setPhone(isPhone);
 
         let cancelled = false;
+        const stride = isSafari() ? 2 : 1;
+        strideRef.current = stride;
+        const canBitmap = typeof createImageBitmap === "function";
         const startLoading = () => {
-            const order = loadOrder(variant.count);
+            const order = loadOrder(variant.count).filter((i) => i % stride === 0 || i === variant.count - 1);
             let cursor = 0;
             const PARALLEL = 6;
             const next = () => {
@@ -145,9 +172,11 @@ export default function ConfiguratorScrollSequence() {
                 img.decoding = "async";
                 img.src = frameUrl(variant, i);
                 img.decode()
-                    .then(() => {
-                        if (cancelled) return;
-                        framesRef.current[i] = img;
+                    // ImageBitmap = decoded once, GPU-ready, never lazily re-decoded on draw.
+                    .then(() => (canBitmap ? createImageBitmap(img).catch(() => img) : img))
+                    .then((frame) => {
+                        if (cancelled) { if ("close" in frame) frame.close(); return; }
+                        framesRef.current[i] = frame;
                         drawnRef.current = -1; // allow redraw with better frame
                         if (i === 0) setFirstFrame(true);
                     })
@@ -167,7 +196,11 @@ export default function ConfiguratorScrollSequence() {
             { rootMargin: "120% 0px" }
         );
         io.observe(track);
-        return () => { cancelled = true; io.disconnect(); };
+        return () => {
+            cancelled = true;
+            io.disconnect();
+            framesRef.current.forEach((f) => { if (f && "close" in f) f.close(); });
+        };
     }, []);
 
     /* ── Scroll → target progress; rAF eases current toward it (≈ GSAP scrub: 1) ── */
@@ -260,7 +293,7 @@ export default function ConfiguratorScrollSequence() {
                         className={`cfg-seq-canvas${firstFrame ? " is-ready" : ""}`}
                         style={{ background: BG }}
                         role="img"
-                        aria-label="Mercedes-AMG G 63 on DRAXLER forged wheels, camera sweeping from above to a front three-quarter view"
+                        aria-label="BMW M5 in Nardo Grey on DRAXLER forged wheels, camera sweeping from above to a front three-quarter view"
                     />
 
                     <div className="car-config-title">
@@ -301,7 +334,7 @@ export default function ConfiguratorScrollSequence() {
 
             {mode !== "idle" && (
                 <div className={`cfg-live-layer${mode === "live" ? " is-live" : ""}`}>
-                    <CarConfigurator startActive onReady={() => setMode("live")} onExit={exit} />
+                    <CarConfigurator startActive initialModelPath={HOME_CAR_PATH} initialCarColor={NARDO_GREY} onReady={() => setMode("live")} onExit={exit} />
                 </div>
             )}
 

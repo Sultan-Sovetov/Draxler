@@ -22,6 +22,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             priority: 0.8,
             images: [assetUrl(p.image)],
         })),
+        { url: absoluteUrl("/showroom"), lastModified: now, changeFrequency: "weekly", priority: 0.8 },
+        { url: absoluteUrl("/faq"), lastModified: now, changeFrequency: "monthly", priority: 0.6 },
         { url: absoluteUrl("/blog"), lastModified: new Date(latestPost), changeFrequency: "weekly", priority: 0.7 },
     ];
 

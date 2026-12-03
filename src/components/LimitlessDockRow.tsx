@@ -1,16 +1,19 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useRef } from "react";
 
+export type DockItem = { src: string; name: string; finish: string; price: number; href: string };
+
 type LimitlessDockRowProps = {
-  images: string[];
+  items: DockItem[];
 };
 
 const MAX_SCALE = 1.28;
 const SIGMA_MULTIPLIER = 0.9;
 
-export default function LimitlessDockRow({ images }: LimitlessDockRowProps) {
+export default function LimitlessDockRow({ items }: LimitlessDockRowProps) {
   const dockRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Array<HTMLDivElement | null>>([]);
   const itemCentersRef = useRef<number[]>([]);
@@ -116,25 +119,37 @@ export default function LimitlessDockRow({ images }: LimitlessDockRowProps) {
       onMouseLeave={handleMouseLeave}
     >
       <div className="gallery-limitless-dock-track">
-        {images.map((src, index) => (
-          <div
-            key={src}
-            ref={(node) => {
-              itemRefs.current[index] = node;
-            }}
-            className="gallery-limitless-dock-item"
+        {items.map((item, index) => (
+          <Link
+            key={item.src}
+            href={item.href}
+            className="gallery-limitless-dock-card"
+            aria-label={`${item.name}, ${item.finish}, from $${item.price} per wheel`}
+            draggable={false}
           >
-            <Image
-              src={src}
-              alt={`Forged rim option ${index + 1}`}
-              width={560}
-              height={560}
-              sizes="(max-width: 900px) 185px, 16vw"
-              loading="lazy"
-              className="gallery-limitless-dock-image"
-              draggable={false}
-            />
-          </div>
+            <div
+              ref={(node) => {
+                itemRefs.current[index] = node;
+              }}
+              className="gallery-limitless-dock-item"
+            >
+              <Image
+                src={item.src}
+                alt={`${item.name} forged wheel, ${item.finish.toLowerCase()}`}
+                width={560}
+                height={560}
+                sizes="(max-width: 900px) 185px, 16vw"
+                loading="lazy"
+                className="gallery-limitless-dock-image"
+                draggable={false}
+              />
+            </div>
+            <span className="gallery-limitless-dock-meta">
+              <strong>{item.name}</strong>
+              <span>{item.finish}</span>
+              <em>From ${item.price.toLocaleString("en-US")} <small>/ wheel</small></em>
+            </span>
+          </Link>
         ))}
       </div>
     </div>

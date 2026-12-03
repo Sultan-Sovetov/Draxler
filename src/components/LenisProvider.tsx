@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import Lenis from "@studio-freight/lenis";
-import { isPhone } from "@/lib/device";
+import { isPhone, isSafari } from "@/lib/device";
 
 export default function LenisProvider({
     children,
@@ -12,8 +12,12 @@ export default function LenisProvider({
     const lenisRef = useRef<Lenis | null>(null);
 
     useEffect(() => {
-        // Phones scroll natively: no RAF loop, no smooth-scroll emulation.
-        if (isPhone()) return;
+        // Safari: flag the document so CSS can swap expensive effects (see globals.css "SAFARI").
+        if (isSafari()) document.documentElement.classList.add("is-safari");
+        // Phones and Safari scroll natively: no RAF loop, no smooth-scroll emulation.
+        // (On Mac trackpads Safari's own momentum scrolling is smoother than Lenis and
+        // the extra per-frame scroll writes were a major source of jank.)
+        if (isPhone() || isSafari()) return;
         const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         const lenis = new Lenis({
             duration: 0.95,

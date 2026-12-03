@@ -13,6 +13,8 @@ import ConfiguratorScrollSequence from "@/components/ConfiguratorScrollSequence"
 import ParallaxDivider from "@/components/ParallaxDivider";
 import Roadmap from "@/components/Roadmap";
 import Footer from "@/components/Footer";
+import SiteFaq from "@/components/faq/SiteFaq";
+import QualityStandards from "@/components/quality/QualityStandards";
 
 export default function HomePage() {
   const [loading, setLoading] = useState(true);
@@ -46,6 +48,8 @@ export default function HomePage() {
         </ParallaxDivider> */}
         {/* <SocialGrid /> */}
         {/* <FlashlightReveal /> */}
+        <QualityStandards tone="dark" />
+        <SiteFaq tone="dark" eyebrow="DRAXLER / Questions" />
         <Footer />
       </div>
     </main>

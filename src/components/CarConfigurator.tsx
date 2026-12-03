@@ -2056,6 +2056,12 @@ function ReflectiveFloor({ color = BG }: { color?: string }) {
 type CarConfiguratorProps = {
     /** Keeps the full configurator unchanged by default; used by vehicle project pages. */
     gWagonOnly?: boolean;
+    /** Restricts the picker to one model (project pages) and starts on it. Overrides gWagonOnly. */
+    onlyModelPath?: string;
+    /** Model the configurator opens on (defaults to the G-Class). */
+    initialModelPath?: string;
+    /** Body colour applied to the initial model. */
+    initialCarColor?: string;
     whiteBackground?: boolean;
     /** Allows a vehicle project to match its own page surface without changing the main configurator. */
     backgroundColor?: string;
@@ -2074,6 +2080,9 @@ type CarConfiguratorProps = {
 
 export default function CarConfigurator({
     gWagonOnly = false,
+    onlyModelPath,
+    initialModelPath,
+    initialCarColor,
     whiteBackground = false,
     backgroundColor,
     toneMappingExposure = 1.1,
@@ -2093,7 +2102,14 @@ export default function CarConfigurator({
     const [isPreparing, setIsPreparing] = useState(false);
     const [showButton, setShowButton] = useState(false);
     const [, startTransition] = useTransition();
-    const [selectedModel, setSelectedModel] = useState(DEFAULT_CAR.displayName);
+    const lockedPath = onlyModelPath ?? (gWagonOnly ? G_CLASS_MODEL_PATH : undefined);
+    const startPath = lockedPath ?? initialModelPath;
+    const startCar = (startPath && CAR_3D_OPTIONS.find((car) => car.modelPath === startPath)) || DEFAULT_CAR;
+    const baseColorFor = (car: Car3DOption) =>
+        car.modelPath === startCar.modelPath && initialCarColor
+            ? initialCarColor
+            : car.modelPath === G_CLASS_MODEL_PATH ? G_CLASS_BASE_COLOR : DEFAULT_CAR_COLOR;
+    const [selectedModel, setSelectedModel] = useState(startCar.displayName);
     const [selectedWheelModel, setSelectedWheelModel] = useState("DRX-101");
     const [showFinalize, setShowFinalize] = useState(false);
     const [name, setName] = useState("");
@@ -2101,34 +2117,29 @@ export default function CarConfigurator({
     const [phone, setPhone] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitSuccess, setSubmitSuccess] = useState(false);
-    const [selectedCar, setSelectedCar] = useState<Car3DOption>(DEFAULT_CAR);
+    const [selectedCar, setSelectedCar] = useState<Car3DOption>(startCar);
     const [selectedFinishColor, setSelectedFinishColor] = useState("#0A0A0A|0.85|0.15|0");
     const [selectedRimUrl, setSelectedRimUrl] = useState<string | null>(null);
-    const [carColor, setCarColor] = useState(
-        DEFAULT_CAR.modelPath === G_CLASS_MODEL_PATH ? G_CLASS_BASE_COLOR : DEFAULT_CAR_COLOR
-    );
+    const [carColor, setCarColor] = useState(() => baseColorFor(startCar));
     const [shouldCaptureScreenshot, setShouldCaptureScreenshot] = useState(false);
     const [isCapturingScreenshot, setIsCapturingScreenshot] = useState(false);
     const [hideHudForScreenshot, setHideHudForScreenshot] = useState(false);
     const showDevTools = DEV_RUNTIME_ENABLED;
     const showDevUi = DEV_UI_ENABLED;
     const rimControlsStore = useCreateStore();
-    const visibleCarGroups = gWagonOnly
+    const visibleCarGroups = lockedPath
         ? CAR_3D_GROUPS
             .map((group) => ({
                 ...group,
-                models: group.models.filter((car) => car.modelPath === G_CLASS_MODEL_PATH),
+                models: group.models.filter((car) => car.modelPath === lockedPath),
             }))
             .filter((group) => group.models.length > 0)
         : CAR_3D_GROUPS;
     const sceneBackground = backgroundColor ?? (whiteBackground ? "#ffffff" : BG);
 
     useEffect(() => {
-        if (selectedCar.modelPath === G_CLASS_MODEL_PATH) {
-            setCarColor(G_CLASS_BASE_COLOR);
-            return;
-        }
-        setCarColor(DEFAULT_CAR_COLOR);
+        setCarColor(baseColorFor(selectedCar));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [selectedCar.modelPath]);
 
     /* ── GSAP: pin section + drive scrollProgress ── */
@@ -2641,7 +2652,7 @@ function ReadySignal({ onReady }: { onReady: () => void }) {
 
 /** Dev-only frame-capture bridge used by /dev-record to bake the scroll animation into images. */
 function RecordBridge({ scrollProgress }: { scrollProgress: React.MutableRefObject<number> }) {
-    const { gl, scene } = useThree();
+    const { gl, scene, camera } = useThree();
     const advance = useThree((st) => st.advance);
     useEffect(() => {
         const w = window as unknown as Record<string, unknown>;
@@ -2653,8 +2664,18 @@ function RecordBridge({ scrollProgress }: { scrollProgress: React.MutableRefObje
                 for (let i = 0; i < 3; i++) advance(performance.now() + i * 16);
                 return gl.domElement.toDataURL(type, quality);
             },
+            // Free camera for still "photo" renders: [x,y,z] position, [x,y,z] target, vertical fov.
+            shot: (pos: [number, number, number], look: [number, number, number], fov?: number, type = "image/png", quality = 0.92) => {
+                const cam = camera as THREE.PerspectiveCamera;
+                for (let i = 0; i < 2; i++) advance(performance.now() + i * 16);
+                cam.position.set(...pos);
+                cam.lookAt(new THREE.Vector3(...look));
+                if (fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
+                for (let i = 0; i < 3; i++) advance(performance.now() + i * 16);
+                return gl.domElement.toDataURL(type, quality);
+            },
         };
         return () => { delete w.__drxRecord; };
-    }, [gl, scene, scrollProgress]);
+    }, [gl, scene, camera, advance, scrollProgress]);
     return null;
 }

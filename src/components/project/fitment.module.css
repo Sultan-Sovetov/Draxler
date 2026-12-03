@@ -1,4 +1,4 @@
-.guide { --line:rgba(0,0,0,.14); max-width:1440px; margin:0 auto; padding:0 clamp(24px,7vw,116px) clamp(90px,12vw,170px); color:#0b0b0b; }
+.guide { --line:rgba(0,0,0,.14); max-width:1440px; margin:0 auto; padding:0 clamp(24px,7vw,116px) clamp(48px,6vw,90px); color:#0b0b0b; }
 .header { display:grid; grid-template-columns:.75fr 1.25fr .75fr; gap:22px; align-items:end; padding-bottom:clamp(28px,4vw,56px); }
 .header>span,.blockCopy>span { font-size:10px; font-weight:800; letter-spacing:.19em; text-transform:uppercase; }
 .header h2 { margin:0; font-size:clamp(42px,6.4vw,104px); line-height:.83; letter-spacing:-.07em; }
@@ -30,7 +30,7 @@
 .blockCopy p { margin:0; max-width:340px; color:rgba(0,0,0,.6); font-size:14px; line-height:1.6; }
 .blockTables { min-width:0; }
 .blockTables h4 { margin:0 0 12px; font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:rgba(0,0,0,.55); }
-.blockTables h4:not(:first-child) { margin-top:30px; }
+.blockTables > div + div h4 { margin-top:30px; }
 
 .tableWrap { overflow-x:auto; border:1px solid var(--line); border-radius:14px; background:#fafaf9; -webkit-overflow-scrolling:touch; }
 .table { width:100%; min-width:560px; border-collapse:collapse; font-size:14px; }

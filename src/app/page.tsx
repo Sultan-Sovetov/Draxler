@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import HomePage from "@/components/HomePage";
 import { pageMetadata } from "@/lib/seo";
+import JsonLd from "@/components/JsonLd";
+import { TOP_FAQ, faqPageLd } from "@/lib/faq-data";
 
 export const metadata: Metadata = pageMetadata({
     title: "DRAXLER — Bespoke Forged Wheels | Custom Monoblock & Multi-Piece",
@@ -11,5 +13,10 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default function Page() {
-    return <HomePage />;
+    return (
+        <>
+            <JsonLd data={[faqPageLd(TOP_FAQ)]} />
+            <HomePage />
+        </>
+    );
 }

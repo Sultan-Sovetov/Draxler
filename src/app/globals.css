@@ -7569,3 +7569,92 @@ a.navbar-mobile-sublink { display: inline-block; text-decoration: none; }
 @media (max-width: 767px) {
   .cfg-seq-actions { bottom: calc(5.6rem + env(safe-area-inset-bottom)); }
 }
+
+/* ========== ANNOUNCEMENT TICKER (thin black marquee above the navbar) ========== */
+.announce-bar {
+  margin: 0 -2rem;
+  height: 26px;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+  font-family: Helvetica, Arial, sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  line-height: 26px;
+  white-space: nowrap;
+  contain: layout paint;
+}
+.announce-track {
+  display: flex;
+  width: max-content;
+  animation: announce-scroll 48s linear infinite;
+  will-change: transform;
+}
+.announce-bar:hover .announce-track { animation-play-state: paused; }
+.announce-row { display: flex; margin: 0; padding: 0; list-style: none; }
+.announce-row li { display: flex; align-items: center; }
+.announce-dot { margin: 0 2.2em; opacity: 0.55; }
+@keyframes announce-scroll {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+@media (max-width: 768px) {
+  .announce-bar { margin: 0 -1rem; height: 24px; line-height: 24px; font-size: 9px; }
+  .announce-track { animation-duration: 36s; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .announce-track { animation: none; }
+}
+
+/* ========== NEW ARRIVALS (former Limitless dock): name + price per wheel under each rim ========== */
+.gallery-limitless-rims {
+  height: auto;
+  min-height: clamp(380px, 44vh, 520px);
+  padding: clamp(5.2rem, 10vh, 7rem) 0 clamp(1.4rem, 3vh, 2.2rem);
+}
+.gallery-section-label--limitless { margin: 0; font-weight: 400; }
+.gallery-limitless-dock-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+  color: #fff;
+  text-decoration: none;
+  -webkit-user-drag: none;
+}
+.gallery-limitless-dock-meta {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  margin-top: 0.9rem;
+  font-family: Helvetica, Arial, sans-serif;
+  text-transform: uppercase;
+  transition: opacity 0.25s ease;
+}
+.gallery-limitless-dock-meta strong { font-size: 12px; letter-spacing: 0.18em; font-weight: 700; }
+.gallery-limitless-dock-meta span { font-size: 9px; letter-spacing: 0.16em; color: rgba(255, 255, 255, 0.5); }
+.gallery-limitless-dock-meta em { margin-top: 4px; font-style: normal; font-size: 12px; letter-spacing: 0.08em; font-weight: 700; }
+.gallery-limitless-dock-meta small { font-size: 9px; font-weight: 400; color: rgba(255, 255, 255, 0.5); letter-spacing: 0.12em; }
+.gallery-limitless-dock-card:focus-visible { outline: 1px solid #fff; outline-offset: 6px; }
+.gallery-limitless-dock-card:hover .gallery-limitless-dock-meta strong { text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 900px) {
+  .gallery-limitless-rims { min-height: 0; padding: 4.4rem 0 1.4rem; }
+  .gallery-limitless-dock { scrollbar-width: none; scroll-snap-type: x proximity; }
+  .gallery-limitless-dock::-webkit-scrollbar { display: none; }
+  .gallery-limitless-dock-card { scroll-snap-align: center; }
+}
+/* Phones: the rims are a tappable, swipeable price list now — show it (no hover-scaling). */
+@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
+  .gallery-limitless-rims { display: flex; }
+  .gallery-limitless-dock-item { width: 150px; transform: none !important; will-change: auto; }
+}
+
+/* ========== SAFARI: cheaper equivalents for effects WebKit repaints every scroll frame ========== */
+.is-safari .parallax-divider,
+.is-safari .cat-section-hero { background-attachment: scroll; }
+.is-safari .navbar--glass {
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+}

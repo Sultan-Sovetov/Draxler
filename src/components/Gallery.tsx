@@ -28,13 +28,14 @@ const galleryItems = [
     },
 ];
 
-const limitlessRimImages = [
-    "/limitless/roller0-Photoroom.png",
-    "/limitless/roller1-Photoroom.png",
-    "/limitless/roller2-Photoroom.png",
-    "/limitless/roller3-Photoroom.png",
-    "/limitless/roller4-Photoroom.png",
-    "/limitless/roller5-Photoroom.png",
+/** New arrivals: indicative price per single wheel; each card opens the Off-Road catalog. */
+const newArrivals = [
+    { src: "/limitless/roller0-Photoroom.png", name: "DRX-401", finish: "Satin bronze", price: 690, href: "/catalog/offroad" },
+    { src: "/limitless/roller1-Photoroom.png", name: "DRX-402", finish: "Matte silver", price: 640, href: "/catalog/offroad" },
+    { src: "/limitless/roller2-Photoroom.png", name: "DRX-403", finish: "Satin gunmetal", price: 660, href: "/catalog/offroad" },
+    { src: "/limitless/roller3-Photoroom.png", name: "DRX-404", finish: "Gloss black", price: 620, href: "/catalog/offroad" },
+    { src: "/limitless/roller4-Photoroom.png", name: "DRX-405", finish: "Rose bronze", price: 720, href: "/catalog/offroad" },
+    { src: "/limitless/roller5-Photoroom.png", name: "DRX-406", finish: "Satin gold", price: 760, href: "/catalog/offroad" },
 ];
 
 export default function Gallery() {
@@ -213,9 +214,9 @@ export default function Gallery() {
 
     return (
         <section ref={sectionRef} className="gallery-section" id="bespoke">
-            <div className="gallery-limitless-rims" aria-label="Limitless wheel selection">
-                <div className="gallery-section-label gallery-section-label--limitless">LIMITLESS CUSTOMIZATION</div>
-                <LimitlessDockRow images={limitlessRimImages} />
+            <div className="gallery-limitless-rims" aria-labelledby="new-arrivals-heading">
+                <h2 id="new-arrivals-heading" className="gallery-section-label gallery-section-label--limitless">NEW ARRIVALS</h2>
+                <LimitlessDockRow items={newArrivals} />
             </div>
 
             {/* Stable outer wrapper — fixed height, overflow hidden.

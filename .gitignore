@@ -59,3 +59,4 @@ backup/
 
 # raw configurator frame captures (dev-record)
 .frames-raw/
+.frames-raw-gwagon/
