@@ -5,13 +5,13 @@ import Image from "next/image";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const HERO_IMAGES = [
-    "/hero/backhero1.jpg",
-    "/hero/backhero4.jpg",
-    "/hero/backhero5.jpg",
-    "/hero/backhero6.jpg",
-    "/hero/backhero7.jpg",
-    "/hero/backhero8.jpg",
-    "/hero/backhero9.jpg",
+    "/hero/h1-ford-raptor-r.jpg",
+    "/hero/h2-porsche-911-gt3.png",
+    "/hero/h3-range-rover-sv.png",
+    "/hero/h4-mercedes-g63.png",
+    "/hero/h5-lamborghini-urus.png",
+    "/hero/h6-bmw-m5.jpg",
+    "/hero/h7-corvette-z06.jpg",
 ];
 
 const AUTOPLAY_MS = 3000;
@@ -118,6 +118,7 @@ export default function HeroSlider() {
                             className="hero-slide-image"
                             fill
                             sizes="100vw"
+                            quality={100}
                             priority={index === 0}
                             draggable={false}
                         />

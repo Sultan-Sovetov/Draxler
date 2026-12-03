@@ -12,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const now = new Date();
 
     const pages: MetadataRoute.Sitemap = [
-        { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1, images: [assetUrl("/hero/backhero1.jpg")] },
+        { url: absoluteUrl("/"), lastModified: now, changeFrequency: "weekly", priority: 1, images: [assetUrl("/hero/h1-ford-raptor-r.jpg")] },
         { url: absoluteUrl("/catalog"), lastModified: now, changeFrequency: "weekly", priority: 0.9 },
         { url: absoluteUrl("/projects"), lastModified: now, changeFrequency: "monthly", priority: 0.8 },
         ...PROJECTS.filter((p) => p.href).map((p) => ({
