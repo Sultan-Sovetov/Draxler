@@ -6625,12 +6625,10 @@ a.navbar-mobile-sublink { display: inline-block; text-decoration: none; }
   position: relative;
   aspect-ratio: 1;
   border-radius: 14px;
-  background: #f5f5f5;
+  /* Transparent PNGs sit straight on the page colour: no tinted tile behind the wheel. */
+  background: transparent;
   overflow: hidden;
-  transition: background 0.4s ease;
 }
-
-.wcard:hover .wcard-media { background: #efefef; }
 
 .wcard-img {
   position: absolute;
@@ -7657,4 +7655,20 @@ a.navbar-mobile-sublink { display: inline-block; text-decoration: none; }
 .is-safari .navbar--glass {
   backdrop-filter: blur(12px) saturate(1.2);
   -webkit-backdrop-filter: blur(12px) saturate(1.2);
+}
+
+/* Luxury hero (Phantom): the fixed background covers the viewport, so on load only the
+   lower half of the photo showed under the header and the car's roof was cut off.
+   Scale it a touch and drop it ~16vh so the whole car sits in the visible band;
+   the strip above the photo is the sky colour and hides under the navbar. */
+@media (min-width: 961px) {
+  .cat-section-hero--vip {
+    background-color: #e4ebf5;
+    background-size: max(100vw, 200vh) auto;
+    background-position: center 16vh;
+  }
+  .is-safari .cat-section-hero--vip {
+    background-size: cover;
+    background-position: center 30%;
+  }
 }

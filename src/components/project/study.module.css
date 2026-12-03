@@ -53,14 +53,6 @@
 .gallerySection { padding-bottom:clamp(48px,6vw,90px); }
 .sectionHeader { padding-bottom:clamp(20px,3vw,40px); }
 
-/* ── 3D launcher (poster frame → live configurator on click) ── */
-.launcher { position:relative; height:min(82vh,860px); min-height:420px; overflow:hidden; background:#e6e6ea; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
-.launcherPoster { object-fit:cover; }
-.launcherUi { position:absolute; left:0; right:0; bottom:clamp(24px,5vh,48px); display:flex; flex-direction:column; align-items:center; gap:12px; }
-.launcherBtn { display:inline-flex; align-items:center; justify-content:center; height:54px; padding:0 34px; border:0; border-radius:999px; background:#fff; color:#111; box-shadow:0 18px 40px rgba(0,0,0,.14); cursor:pointer; font-family:Helvetica,Arial,sans-serif; font-size:11px; font-weight:700; letter-spacing:.24em; text-transform:uppercase; text-decoration:none; transition:transform .3s cubic-bezier(.22,1,.36,1),box-shadow .3s ease; }
-.launcherBtn:hover { transform:translateY(-2px); box-shadow:0 24px 50px rgba(0,0,0,.18); }
-.launcherUi small { color:rgba(0,0,0,.5); font-size:9px; font-weight:800; letter-spacing:.17em; text-transform:uppercase; }
-@media(max-width:800px){ .launcher { height:62vw; min-height:320px; } .launcherPoster { object-position:center 60%; } }
 
 .credits { max-width:1240px; margin:0 auto; padding:0 clamp(22px,6vw,90px) 40px; color:rgba(0,0,0,.45); font-size:11px; line-height:1.6; }
 .credits summary { cursor:pointer; font-size:10px; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }

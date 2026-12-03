@@ -42,7 +42,15 @@ export interface ProjectStudy {
     gallery: StudyImage[];
     fitment: StudyFitment;
     /** When the car exists as a 3D model, the configurator is shown locked to it. */
-    configurator?: { modelPath: string; color?: string; exposure?: number; headline: [string, string]; text: string };
+    configurator?: {
+        modelPath: string;
+        color?: string;
+        exposure?: number;
+        /** Baked scroll sequence (see tools/build-configurator-frames.mjs). */
+        sequence: { base: string; hasD1920?: boolean };
+        headline: [string, string];
+        text: string;
+    };
     editorial: { headline: [string, string]; paragraphs: [string, string]; image: StudyImage };
     faq: [string, string][];
     seo: { title: string; description: string; keywords: string[] };
@@ -131,6 +139,7 @@ const gWagon: ProjectStudy = {
     },
     configurator: {
         modelPath: "/car-models/mercedes/2025_mercedes-benz_g-class_amg_g_63.glb",
+        sequence: { base: "/configurator-seq/g-wagon" },
         exposure: 1.26,
         headline: ["BUILD YOUR", "G‑WAGON"],
         text: "Only G‑Wagon. Every compatible DRAXLER wheel. Explore the stance before the first billet is cut.",
@@ -221,6 +230,7 @@ const m5: ProjectStudy = {
     },
     configurator: {
         modelPath: "/car-models/bmw/bmw_m5_2024.glb",
+        sequence: { base: "/configurator-seq", hasD1920: true }, // same bake as the homepage
         color: "#7c7f82",
         exposure: 1.2,
         headline: ["BUILD YOUR", "M5"],
@@ -566,6 +576,7 @@ const raptor: ProjectStudy = {
     },
     configurator: {
         modelPath: "/car-models/ford/2024_ford_f-150_raptor_r.glb",
+        sequence: { base: "/configurator-seq/ford-raptor-r" },
         exposure: 1.2,
         headline: ["BUILD YOUR", "RAPTOR R"],
         text: "The F-150 Raptor R in 3D. Try every DRAXLER off-road design on the truck before production.",
@@ -741,6 +752,7 @@ const rrSport: ProjectStudy = {
     },
     configurator: {
         modelPath: "/car-models/landrover/land_rover_range_rover_sport_-_2023.glb",
+        sequence: { base: "/configurator-seq/range-rover-sport" },
         exposure: 1.2,
         headline: ["BUILD YOUR", "RANGE ROVER"],
         text: "The Range Rover Sport (L461) in 3D. Every compatible DRAXLER design, before the first billet is cut.",

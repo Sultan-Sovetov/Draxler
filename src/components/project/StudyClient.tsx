@@ -4,16 +4,19 @@ import Link from "next/link";
 import Image from "next/image";
 import Footer from "@/components/Footer";
 import SiteFaq from "@/components/faq/SiteFaq";
-import { useIsPhone } from "@/lib/device";
+import { useMemo } from "react";
 import { wheelHref, wheelImage, type ProjectStudy } from "@/lib/project-studies";
 import FitmentGuide from "./FitmentGuide";
-import ConfiguratorLauncher from "./ConfiguratorLauncher";
+import ConfiguratorScrollSequence, { type SequenceSource } from "@/components/ConfiguratorScrollSequence";
 import styles from "./study.module.css";
 
-export default function StudyClient({ study, poster }: { study: ProjectStudy; poster?: string }) {
-    const isPhone = useIsPhone();
+export default function StudyClient({ study }: { study: ProjectStudy }) {
     const name = `${study.make} ${study.model}`;
-    const has3d = Boolean(study.configurator && poster);
+    const cfg = study.configurator;
+    const sequence = useMemo<SequenceSource | null>(
+        () => (cfg ? { base: cfg.sequence.base, hasD1920: cfg.sequence.hasD1920, desktopCount: 300, mobileCount: 240 } : null),
+        [cfg],
+    );
     let n = 3;
     const idx = () => String(++n).padStart(2, "0");
     const credits = [study.hero, ...study.gallery, study.editorial.image].filter((img) => img.credit);
@@ -70,21 +73,22 @@ export default function StudyClient({ study, poster }: { study: ProjectStudy; po
 
             <FitmentGuide data={study.fitment} />
 
-            {has3d && study.configurator && (
-                <section className={styles.configuratorSection} id="configurator" aria-labelledby="configurator-heading">
+            {cfg && sequence && (
+                <section className={styles.configuratorSection} aria-labelledby="configurator-heading">
                     <div className={styles.sectionHeader}>
                         <span>{idx()} / INTERACTIVE FITMENT</span>
-                        <h2 id="configurator-heading">{study.configurator.headline[0]}{" "}<br />{study.configurator.headline[1]}</h2>
-                        <p>{study.configurator.text}</p>
+                        <h2 id="configurator-heading">{cfg.headline[0]}{" "}<br />{cfg.headline[1]}</h2>
+                        <p>{cfg.text}</p>
                     </div>
-                    <ConfiguratorLauncher
-                        poster={poster!}
-                        alt={`${name} 3D model on DRAXLER forged wheels`}
-                        modelPath={study.configurator.modelPath}
-                        color={study.configurator.color}
-                        exposure={study.configurator.exposure}
-                        label={name}
-                        phone={isPhone}
+                    <ConfiguratorScrollSequence
+                        source={sequence}
+                        modelPath={cfg.modelPath}
+                        color={cfg.color}
+                        exposure={cfg.exposure}
+                        lockModel
+                        label="Interactive fitment"
+                        ariaLabel={`${name} 3D model on DRAXLER forged wheels, camera sweeping from above to a front three-quarter view`}
+                        carName={name}
                     />
                 </section>
             )}

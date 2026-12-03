@@ -234,7 +234,7 @@ export default function CatalogPage() {
         return (
           <section key={cat.slug} id={cat.slug} className="cat-section">
             <div
-              className="cat-section-hero"
+              className={`cat-section-hero cat-section-hero--${cat.slug}`}
               style={{
                 backgroundImage: `url('${bgImage}')`,
               }}

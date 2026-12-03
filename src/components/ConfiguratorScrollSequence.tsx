@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { PHONE_QUERY, isSafari } from "@/lib/device";
 
 /**
- * Scroll-driven BMW M5 (Nardo Grey) reveal, baked from the real 3D scene (see /dev-record +
+ * Scroll-driven car reveal (homepage: BMW M5 in Nardo Grey; project pages: that project's car), baked from the real 3D scene (see /dev-record +
  * tools/build-configurator-frames.mjs) into a WebP image sequence drawn on a 2D canvas.
  *
  *  - Zero WebGL / Three.js until the user clicks "Enter Configurator".
@@ -23,27 +23,29 @@ import { PHONE_QUERY, isSafari } from "@/lib/device";
 const CarConfigurator = dynamic(() => import("@/components/CarConfigurator"), { ssr: false });
 
 type Variant = { dir: string; count: number; w: number; h: number };
-const VARIANTS = {
-    d1920: { dir: "/configurator-seq/d1920", count: 150, w: 1920, h: 1080 },
-    d1280: { dir: "/configurator-seq/d1280", count: 150, w: 1280, h: 720 },
-    m720: { dir: "/configurator-seq/m720", count: 120, w: 720, h: 1280 },
-} satisfies Record<string, Variant>;
+
+/** A baked sequence: frames live in `${base}/{d1920,d1280,m720}/NNN.webp`. */
+export type SequenceSource = { base: string; desktopCount: number; mobileCount: number; hasD1920?: boolean };
 
 const BG = "#e6e6ea";
 /** The homepage study: BMW M5 (G90) in Nardo Grey. Frames are baked from the same model + paint. */
 export const HOME_CAR_PATH = "/car-models/bmw/bmw_m5_2024.glb";
 export const NARDO_GREY = "#7c7f82";
+export const HOME_SEQUENCE: SequenceSource = { base: "/configurator-seq", desktopCount: 300, mobileCount: 240, hasD1920: true };
 const frameUrl = (v: Variant, i: number) => `${v.dir}/${String(i).padStart(3, "0")}.webp`;
 
-function pickVariant(): { variant: Variant; phone: boolean } {
+function pickVariant(src: SequenceSource): { variant: Variant; phone: boolean } {
     const phone = window.matchMedia(PHONE_QUERY).matches;
     const portrait = window.innerHeight / window.innerWidth > 1.15;
-    if (phone || portrait) return { variant: VARIANTS.m720, phone };
+    const m720: Variant = { dir: `${src.base}/m720`, count: src.mobileCount, w: 720, h: 1280 };
+    const d1280: Variant = { dir: `${src.base}/d1280`, count: src.desktopCount, w: 1280, h: 720 };
+    const d1920: Variant = { dir: `${src.base}/d1920`, count: src.desktopCount, w: 1920, h: 1080 };
+    if (phone || portrait) return { variant: m720, phone };
     // Safari keeps every decoded frame in memory and evicts under pressure (then re-decodes
     // synchronously while scrubbing). 1280 frames are ~2.3× less memory and look the same.
-    if (isSafari()) return { variant: VARIANTS.d1280, phone: false };
+    if (isSafari() || !src.hasD1920) return { variant: d1280, phone: false };
     const px = window.innerWidth * Math.min(window.devicePixelRatio || 1, 2);
-    return { variant: px > 1500 ? VARIANTS.d1920 : VARIANTS.d1280, phone: false };
+    return { variant: px > 1500 ? d1920 : d1280, phone: false };
 }
 
 type Frame = HTMLImageElement | ImageBitmap;
@@ -60,11 +62,36 @@ function loadOrder(count: number) {
     return order;
 }
 
-export default function ConfiguratorScrollSequence() {
+type Props = {
+    source?: SequenceSource;
+    modelPath?: string;
+    color?: string;
+    exposure?: number;
+    /** Project pages: the live configurator only offers this one car. */
+    lockModel?: boolean;
+    /** Small label pinned over the stage. */
+    label?: string;
+    ariaLabel?: string;
+    /** Used in the phone "request a render" message. */
+    carName?: string;
+    sectionId?: string;
+};
+
+export default function ConfiguratorScrollSequence({
+    source = HOME_SEQUENCE,
+    modelPath = HOME_CAR_PATH,
+    color = NARDO_GREY,
+    exposure,
+    lockModel = false,
+    label = "Interactive Experience",
+    ariaLabel = "BMW M5 in Nardo Grey on DRAXLER forged wheels, camera sweeping from above to a front three-quarter view",
+    carName = "car",
+    sectionId = "configurator",
+}: Props) {
     const trackRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const framesRef = useRef<(Frame | null)[]>([]);
-    /** Safari: load every 2nd frame (cross-blending hides the gap) to halve decoded memory. */
+    /** Safari: load every 3rd frame (cross-blending hides the gap) to bound decoded memory. */
     const strideRef = useRef(1);
     const variantRef = useRef<Variant | null>(null);
     const targetRef = useRef(0);
@@ -152,15 +179,18 @@ export default function ConfiguratorScrollSequence() {
     useEffect(() => {
         const track = trackRef.current;
         if (!track) return;
-        const { variant, phone: isPhone } = pickVariant();
+        const { variant, phone: isPhone } = pickVariant(source);
         variantRef.current = variant;
         framesRef.current = new Array(variant.count).fill(null);
         setPhone(isPhone);
 
         let cancelled = false;
-        const stride = isSafari() ? 2 : 1;
+        const safari = isSafari();
+        const stride = safari ? 3 : 1;
         strideRef.current = stride;
-        const canBitmap = typeof createImageBitmap === "function";
+        // Safari: ImageBitmaps (decoded once, never lazily re-decoded on draw) for a bounded set.
+        // Elsewhere all frames stay as decoded <img>; ~300 bitmaps would pin >1 GB of memory.
+        const canBitmap = safari && typeof createImageBitmap === "function";
         const startLoading = () => {
             const order = loadOrder(variant.count).filter((i) => i % stride === 0 || i === variant.count - 1);
             let cursor = 0;
@@ -201,7 +231,7 @@ export default function ConfiguratorScrollSequence() {
             io.disconnect();
             framesRef.current.forEach((f) => { if (f && "close" in f) f.close(); });
         };
-    }, []);
+    }, [source]);
 
     /* ── Scroll → target progress; rAF eases current toward it (≈ GSAP scrub: 1) ── */
     useEffect(() => {
@@ -285,7 +315,7 @@ export default function ConfiguratorScrollSequence() {
     }, [mode]);
 
     return (
-        <section id="configurator" className="cfg-seq" aria-label="Interactive 3D configurator">
+        <section id={sectionId} className="cfg-seq" aria-label="Interactive 3D configurator">
             <div ref={trackRef} className="cfg-seq-track">
                 <div className="cfg-seq-stage">
                     <canvas
@@ -293,11 +323,11 @@ export default function ConfiguratorScrollSequence() {
                         className={`cfg-seq-canvas${firstFrame ? " is-ready" : ""}`}
                         style={{ background: BG }}
                         role="img"
-                        aria-label="BMW M5 in Nardo Grey on DRAXLER forged wheels, camera sweeping from above to a front three-quarter view"
+                        aria-label={ariaLabel}
                     />
 
                     <div className="car-config-title">
-                        <span className="car-config-label">Interactive Experience</span>
+                        <span className="car-config-label">{label}</span>
                     </div>
 
                     <AnimatePresence>
@@ -313,7 +343,7 @@ export default function ConfiguratorScrollSequence() {
                                     <>
                                         <Link href="/catalog" className="car-config-action-btn">Browse Wheels</Link>
                                         <a
-                                            href="https://wa.me/77027543948?text=Hi%20DRAXLER%2C%20I%27d%20like%20a%203D%20render%20of%20wheels%20on%20my%20car"
+                                            href={`https://wa.me/77027543948?text=${encodeURIComponent(`Hi DRAXLER, I'd like a 3D render of wheels on my ${carName}`)}`}
                                             target="_blank"
                                             rel="noopener noreferrer"
                                             className="cfg-seq-sublink"
@@ -334,7 +364,15 @@ export default function ConfiguratorScrollSequence() {
 
             {mode !== "idle" && (
                 <div className={`cfg-live-layer${mode === "live" ? " is-live" : ""}`}>
-                    <CarConfigurator startActive initialModelPath={HOME_CAR_PATH} initialCarColor={NARDO_GREY} onReady={() => setMode("live")} onExit={exit} />
+                    <CarConfigurator
+                        startActive
+                        initialModelPath={modelPath}
+                        onlyModelPath={lockModel ? modelPath : undefined}
+                        initialCarColor={color}
+                        toneMappingExposure={exposure}
+                        onReady={() => setMode("live")}
+                        onExit={exit}
+                    />
                 </div>
             )}
 
